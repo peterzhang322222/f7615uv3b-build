@@ -1,0 +1,144 @@
+name: Build ZWRT F7615UV3b
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "fxfall/ZWRT ref to build (branch, tag or commit)"
+        required: false
+        default: "next"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build zte_f7615uv3b
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Maximize build space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          sudo docker image prune -af || true
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib \
+            g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
+            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev \
+            libreadline-dev libssl-dev libtool lrzsz mkisofs msmtp nano ninja-build p7zip p7zip-full patch \
+            pkgconf python3 python3-pip python3-ply python3-docutils python3-pyelftools qemu-utils re2c rsync \
+            scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
+
+      - name: Clone fxfall/ZWRT (${{ inputs.ref || 'next' }})
+        run: |
+          REF="${{ inputs.ref || 'next' }}"
+          git clone --depth 1 --branch "$REF" https://github.com/fxfall/ZWRT.git zwrt
+          cd zwrt
+          COMMIT_SHA=$(git rev-parse --short HEAD)
+          COMMIT_FULL=$(git rev-parse HEAD)
+          echo "ZWRT_SHA=$COMMIT_SHA" >> "$GITHUB_ENV"
+          echo "ZWRT_SHA_FULL=$COMMIT_FULL" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+          echo "Upstream commit: $COMMIT_FULL"
+
+      - name: Update & install feeds
+        working-directory: zwrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Configure zte_f7615uv3b
+        working-directory: zwrt
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_zte=y
+          CONFIG_TARGET_zte_zx279133=y
+          CONFIG_TARGET_zte_zx279133_DEVICE_zte_f7615uv3b=y
+          CONFIG_PACKAGE_luci-app-zte-iptv=y
+          CONFIG_PACKAGE_zte-iptv-msd=y
+          CONFIG_PACKAGE_zte-iptv-omcproxy=y
+          CONFIG_PACKAGE_luci-app-passwall=y
+          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=y
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_NaiveProxy is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Server is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadow_TLS is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Simple_Obfs is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SingBox is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SmartDNS is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Geodata is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Geoview is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Plugin is not set
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray_Plugin is not set
+          CONFIG_PACKAGE_luci-app-prism=y
+          CONFIG_PACKAGE_kmod-nft-tproxy=y
+          CONFIG_PACKAGE_kmod-nft-socket=y
+          CONFIG_PACKAGE_luci-app-adblock-fast=y
+          CONFIG_PACKAGE_luci-app-ttyd=y
+          EOF
+          make defconfig
+          echo "=== Selected packages check ==="
+          for p in luci-app-zte-iptv zte-iptv-msd zte-iptv-omcproxy luci-app-passwall luci-app-passwall_INCLUDE_Xray luci-app-prism kmod-nft-tproxy kmod-nft-socket luci-app-adblock-fast luci-app-ttyd adblock-fast xray-core luci-app-zte-pon; do
+            if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
+              echo "[OK] $p=y"
+            else
+              echo "[WARN] $p NOT selected"
+              grep -E "PACKAGE_${p}( |_|=)" .config | head -3 || true
+            fi
+          done
+          grep -E '^CONFIG_PACKAGE_.*=y' .config | sed 's/^CONFIG_PACKAGE_//; s/=y$//' | sort > ../selected-packages.txt
+          echo "Total selected packages: $(wc -l < ../selected-packages.txt)"
+
+      - name: Download packages
+        working-directory: zwrt
+        run: |
+          make download -j$(nproc)
+          find dl -size -1024c -exec ls -l {} \;
+
+      - name: Compile firmware
+        working-directory: zwrt
+        run: make -j$(nproc) || make -j1 V=s
+
+      - name: Collect artifacts & checksums
+        run: |
+          mkdir -p release_files
+          cp -v zwrt/bin/targets/zte/zx279133/*f7615uv3b* release_files/
+          cp -v selected-packages.txt release_files/packages-selected.txt
+          cat > release_files/BUILD_INFO.txt <<EOF
+          Upstream: fxfall/ZWRT next @ ${ZWRT_SHA} (${ZWRT_SHA_FULL})
+          Target: zte/zx279133 / zte_f7615uv3b
+          Build time: ${BUILD_DATE} Asia/Shanghai
+          Workflow run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EOF
+          cp -v zwrt/.config release_files/config.buildinfo
+          cd release_files
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: F7615UV3b-zwrt-${{ env.ZWRT_SHA }}-run${{ github.run_number }}
+          path: release_files/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: f7615uv3b-${{ env.ZWRT_SHA }}-${{ github.run_number }}
+          name: F7615UV3b ZWRT ${{ env.ZWRT_SHA }} (${{ env.BUILD_DATE }})
+          body: |
+            - Upstream: `fxfall/ZWRT` `next` @ `${{ env.ZWRT_SHA_FULL }}`
+            - Target: `zte/zx279133` / `zte_f7615uv3b`
+            - Built: ${{ env.BUILD_DATE }} Asia/Shanghai
+            - Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Packages: zte-pon + zte-iptv (msd/omcproxy) + PassWall (Xray) + prism + adblock-fast + ttyd
+          files: release_files/*
