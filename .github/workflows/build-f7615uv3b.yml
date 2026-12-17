@@ -79,13 +79,14 @@ jobs:
           # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Plugin is not set
           # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray_Plugin is not set
           CONFIG_PACKAGE_luci-app-prism=y
+          CONFIG_PACKAGE_luci-app-adblock-fast=y
           CONFIG_PACKAGE_kmod-nft-tproxy=y
           CONFIG_PACKAGE_kmod-nft-socket=y
           CONFIG_PACKAGE_luci-app-ttyd=y
           EOF
           make defconfig
           echo "=== Selected packages check ==="
-          for p in luci-app-zte-iptv zte-iptv-msd zte-iptv-omcproxy luci-app-passwall luci-app-passwall_INCLUDE_Xray luci-app-prism kmod-nft-tproxy kmod-nft-socket luci-app-ttyd xray-core luci-app-zte-pon; do
+          for p in luci-app-zte-iptv zte-iptv-msd zte-iptv-omcproxy luci-app-passwall luci-app-passwall_INCLUDE_Xray luci-app-prism kmod-nft-tproxy kmod-nft-socket luci-app-adblock-fast luci-app-ttyd adblock-fast xray-core luci-app-zte-pon; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               echo "[OK] $p=y"
             else
@@ -139,5 +140,5 @@ jobs:
             - Target: `zte/zx279133` / `zte_f7615uv3b`
             - Built: ${{ env.BUILD_DATE }} Asia/Shanghai
             - Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            - Packages: zte-pon + zte-iptv (msd/omcproxy) + PassWall (Xray) + prism + ttyd（adblock 已按用户要求移除）
+            - Packages: zte-pon + zte-iptv (msd/omcproxy) + PassWall (Xray) + prism + adblock-fast + ttyd
           files: release_files/*
