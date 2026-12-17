@@ -9,7 +9,7 @@
 ## 固件内置插件（稳定优先、最小集合）
 
 - 默认：`luci-app-zte-pon`、`luci-app-zte-iptv`（含 `zte-iptv-msd`、`zte-iptv-omcproxy`）、原生 MT7916 Wi-Fi
-- 额外：`luci-app-passwall`（仅 Xray 核心，不含 Haproxy/SingBox/Shadowsocks 等）、`luci-app-prism`、`kmod-nft-tproxy`、`kmod-nft-socket`、`luci-app-adblock-fast`、`luci-app-ttyd`
+- 额外：`luci-app-passwall`（仅 Xray 核心，不含 Haproxy/SingBox/Shadowsocks 等）、`luci-app-prism`、`kmod-nft-tproxy`、`kmod-nft-socket`、`luci-app-ttyd`
 
 ## 触发编译
 
