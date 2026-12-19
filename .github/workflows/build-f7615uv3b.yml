@@ -65,7 +65,7 @@ jobs:
           CONFIG_PACKAGE_zte-iptv-omcproxy=y
           CONFIG_PACKAGE_luci-app-passwall=y
           CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=y
-          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=y
+          # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client is not set
           # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy is not set
           # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria is not set
           # CONFIG_PACKAGE_luci-app-passwall_INCLUDE_NaiveProxy is not set
@@ -86,7 +86,7 @@ jobs:
           EOF
           make defconfig
           echo "=== Selected packages check ==="
-          for p in luci-app-zte-iptv zte-iptv-msd zte-iptv-omcproxy luci-app-passwall luci-app-passwall_INCLUDE_Xray luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client luci-app-prism kmod-nft-tproxy kmod-nft-socket luci-app-adblock-fast luci-app-ttyd adblock-fast xray-core shadowsocks-rust-sslocal luci-app-zte-pon; do
+          for p in luci-app-zte-iptv zte-iptv-msd zte-iptv-omcproxy luci-app-passwall luci-app-passwall_INCLUDE_Xray luci-app-prism kmod-nft-tproxy kmod-nft-socket luci-app-adblock-fast luci-app-ttyd adblock-fast xray-core luci-app-zte-pon; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               echo "[OK] $p=y"
             else
@@ -140,5 +140,5 @@ jobs:
             - Target: `zte/zx279133` / `zte_f7615uv3b`
             - Built: ${{ env.BUILD_DATE }} Asia/Shanghai
             - Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            - Packages: zte-pon + zte-iptv (msd/omcproxy) + PassWall (Xray + Shadowsocks-Rust client) + prism + adblock-fast + ttyd
+            - Packages: zte-pon + zte-iptv (msd/omcproxy) + PassWall (Xray) + prism + adblock-fast + ttyd
           files: release_files/*
